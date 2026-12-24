@@ -130,6 +130,27 @@ def test_fastapi_endpoints(tmp_path: Path) -> None:
     assert r404.status_code == 404
 
 
+def test_comfyui_adapter_mock_transport() -> None:
+    import httpx
+    from agent_harness.comfyui_adapter import ComfyUIAdapter
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and request.url.path == "/prompt":
+            body = json.loads(request.content.decode())
+            assert "prompt" in body and "node1" in body["prompt"]
+            return httpx.Response(200, json={"prompt_id": "abc-123"})
+        if request.url.path == "/history/abc-123":
+            return httpx.Response(200, json={"abc-123": {"status": {"completed": True}}})
+        return httpx.Response(404)
+
+    adapter = ComfyUIAdapter("http://127.0.0.1:8188", transport=httpx.MockTransport(handler))
+    pid = adapter.submit_prompt({"node1": {"class_type": "KSampler"}})
+    assert pid == "abc-123"
+    assert adapter.fetch_history(pid)["status"]["completed"] is True
+    with pytest.raises(ValueError):
+        adapter.fetch_history("../../etc/passwd")
+
+
 def test_mcp_server_direct_tools() -> None:
     from agent_harness.mcp_server import server
 
