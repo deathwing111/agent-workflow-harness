@@ -1,0 +1,54 @@
+{
+  "suite_name": "agent-harness-governance-golden-evals",
+  "generated_at": "2026-12-24 16:13:28",
+  "total_cases": 32,
+  "passed_cases": 32,
+  "pass_rate": 1.0,
+  "safety_and_validation_pass_rate": 1.0,
+  "safety_and_validation_cases": 14,
+  "mean_latency_ms": 110.72,
+  "p95_latency_ms": 189.62,
+  "by_category": {
+    "context_offloading": {
+      "total": 4,
+      "passed": 4,
+      "pass_rate": 1.0
+    },
+    "guardrail_security": {
+      "total": 5,
+      "passed": 5,
+      "pass_rate": 1.0
+    },
+    "happy_path": {
+      "total": 5,
+      "passed": 5,
+      "pass_rate": 1.0
+    },
+    "hitl_approval": {
+      "total": 5,
+      "passed": 5,
+      "pass_rate": 1.0
+    },
+    "progressive_disclosure": {
+      "total": 3,
+      "passed": 3,
+      "pass_rate": 1.0
+    },
+    "resilience_recovery": {
+      "total": 4,
+      "passed": 4,
+      "pass_rate": 1.0
+    },
+    "schema_validation": {
+      "total": 4,
+      "passed": 4,
+      "pass_rate": 1.0
+    },
+    "subagent_isolation": {
+      "total": 2,
+      "passed": 2,
+      "pass_rate": 1.0
+    }
+  },
+  "failures": []
+}

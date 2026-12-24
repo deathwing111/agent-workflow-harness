@@ -1,0 +1,13 @@
+services:
+  harness-api:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - harness-artifacts:/app/artifacts
+    environment:
+      - ALLOW_DEMO_APPROVAL_ENDPOINT=0
+    restart: unless-stopped
+
+volumes:
+  harness-artifacts:

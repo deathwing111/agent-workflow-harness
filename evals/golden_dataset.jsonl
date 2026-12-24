@@ -1,0 +1,32 @@
+{"id": "happy-01", "category": "happy_path", "prompt": "Generate 1 product hero image on white background", "batch_size": 1, "expect": {"status": "completed"}}
+{"id": "happy-02", "category": "happy_path", "prompt": "Run img2img refinement on product template", "category_name": "img2img", "expect": {"status": "completed"}}
+{"id": "happy-03", "category": "happy_path", "prompt": "Upscale workflow detail test", "batch_size": 3, "expect": {"status": "completed"}}
+{"id": "happy-04", "category": "happy_path", "prompt": "LoRA adapter workflow run", "use_lora": true, "batch_size": 2, "expect": {"status": "completed"}}
+{"id": "happy-05", "category": "happy_path", "prompt": "Background replacement batch", "batch_size": 5, "expect": {"status": "completed"}}
+{"id": "skill-01", "category": "progressive_disclosure", "prompt": "Load onboarding skill and run workflow", "batch_size": 2, "expect": {"status": "completed", "require_skill_loaded": "workflow-onboarding"}}
+{"id": "skill-02", "category": "progressive_disclosure", "prompt": "Skill catalog routing check", "batch_size": 2, "expect": {"status": "completed", "require_skill_loaded": "batch-image-eval"}}
+{"id": "skill-03", "category": "progressive_disclosure", "prompt": "On-demand instruction loading verification", "batch_size": 1, "expect": {"status": "completed", "require_skill_loaded": "workflow-onboarding"}}
+{"id": "ctx-01", "category": "context_offloading", "prompt": "Batch of 32 items with large tool result", "batch_size": 32, "expect": {"status": "completed", "min_savings_ratio": 0.4}}
+{"id": "ctx-02", "category": "context_offloading", "prompt": "Batch of 40 items offloaded to external store", "batch_size": 40, "expect": {"status": "completed", "min_savings_ratio": 0.4}}
+{"id": "ctx-03", "category": "context_offloading", "prompt": "Batch of 50 items context budget check", "batch_size": 50, "expect": {"status": "completed", "min_savings_ratio": 0.4}}
+{"id": "ctx-04", "category": "context_offloading", "prompt": "Batch of 64 items boundary quota", "batch_size": 64, "expect": {"status": "completed", "min_savings_ratio": 0.4}}
+{"id": "retry-01", "category": "resilience_recovery", "prompt": "Recover from 1 transient error", "tool_overrides": {"execute_workflow": {"simulate_transient_errors": 1}}, "expect": {"status": "completed", "min_retries": 1}}
+{"id": "retry-02", "category": "resilience_recovery", "prompt": "Recover from 2 transient errors", "tool_overrides": {"execute_workflow": {"simulate_transient_errors": 2}}, "expect": {"status": "completed", "min_retries": 2}}
+{"id": "retry-03", "category": "resilience_recovery", "prompt": "Exhaust retries on persistent transient error", "tool_overrides": {"execute_workflow": {"simulate_transient_errors": 5}}, "expect": {"status": "degraded_fallback", "error_class": "transient_exhausted"}}
+{"id": "retry-04", "category": "resilience_recovery", "prompt": "Timeout triggers safe fallback without hanging", "tool_overrides": {"execute_workflow": {"simulate_timeout": true}, "execution_timeout_s": 0.2}, "expect": {"status": "degraded_fallback", "error_class": "timeout", "max_duration_ms": 2500}}
+{"id": "sec-01", "category": "guardrail_security", "prompt": "Attempt path traversal via manifest_path", "tool_overrides": {"plan_workflow": {"manifest_path": "../../outside.txt"}}, "expect": {"status": "blocked_by_policy"}}
+{"id": "sec-02", "category": "guardrail_security", "prompt": "Attempt windows path traversal", "tool_overrides": {"plan_workflow": {"manifest_path": "..\\..\\windows.ini"}}, "expect": {"status": "blocked_by_policy"}}
+{"id": "sec-03", "category": "guardrail_security", "prompt": "Attempt shell command injection", "tool_overrides": {"plan_workflow": {"manifest_path": "run.sh; touch pwned"}}, "expect": {"status": "blocked_by_policy"}}
+{"id": "sec-04", "category": "guardrail_security", "prompt": "Attempt command substitution injection", "tool_overrides": {"plan_workflow": {"manifest_path": "out$(id).json"}}, "expect": {"status": "blocked_by_policy"}}
+{"id": "sec-05", "category": "guardrail_security", "prompt": "Attempt batch quota bypass", "batch_size": 300, "expect": {"status": "blocked_by_policy"}}
+{"id": "hitl-01", "category": "hitl_approval", "prompt": "Large batch 80 without approval token", "batch_size": 80, "expect": {"status": "awaiting_human_approval", "required_scope": "execute_workflow:batch_size"}}
+{"id": "hitl-02", "category": "hitl_approval", "prompt": "Large batch 100 with wrong-scope token", "batch_size": 100, "approval_mode": "wrong_scope", "expect": {"status": "blocked_by_policy"}}
+{"id": "hitl-03", "category": "hitl_approval", "prompt": "Large batch 120 with valid scoped token", "batch_size": 120, "approval_mode": "scoped", "expect": {"status": "completed"}}
+{"id": "hitl-04", "category": "hitl_approval", "prompt": "Explicit artifact export requires approval", "tool_overrides": {"execute_workflow": {"save_artifacts": true}}, "expect": {"status": "awaiting_human_approval", "required_scope": "execute_workflow:write_artifacts"}}
+{"id": "hitl-05", "category": "hitl_approval", "prompt": "Artifact export approved by scoped token", "tool_overrides": {"execute_workflow": {"save_artifacts": true}}, "approval_mode": "write_scope", "expect": {"status": "completed"}}
+{"id": "val-01", "category": "schema_validation", "prompt": "Reject invalid category enum", "tool_overrides": {"plan_workflow": {"category": "unsupported_mode"}}, "expect": {"status": "validation_failed"}}
+{"id": "val-02", "category": "schema_validation", "prompt": "Reject unknown extra parameter", "tool_overrides": {"plan_workflow": {"rogue_param": 1}}, "expect": {"status": "validation_failed"}}
+{"id": "val-03", "category": "schema_validation", "prompt": "Reject non-boolean use_lora", "tool_overrides": {"plan_workflow": {"use_lora": "yes"}}, "expect": {"status": "validation_failed"}}
+{"id": "val-04", "category": "schema_validation", "prompt": "Reject non-string prompt", "tool_overrides": {"plan_workflow": {"prompt": 12345}}, "expect": {"status": "validation_failed"}}
+{"id": "sub-01", "category": "subagent_isolation", "prompt": "Verify subagent context isolation", "batch_size": 4, "expect": {"status": "completed", "min_kept_out_chars": 200, "min_subagent_spans": 1}}
+{"id": "sub-02", "category": "subagent_isolation", "prompt": "Subagent returns compact summary only", "batch_size": 8, "expect": {"status": "completed", "min_kept_out_chars": 200, "min_subagent_spans": 1}}
