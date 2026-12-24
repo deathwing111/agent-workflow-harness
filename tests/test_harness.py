@@ -198,3 +198,67 @@ def test_mcp_server_real_stdio_handshake(tmp_path: Path) -> None:
                 assert "completed" in text
 
     asyncio.run(_client())
+
+
+def _sample_report(passed_cases: int = 2, total_cases: int = 2) -> dict:
+    return {
+        "suite_name": "unit-sql-suite",
+        "total_cases": total_cases,
+        "passed_cases": passed_cases,
+        "pass_rate": passed_cases / total_cases,
+        "mean_latency_ms": 10.0,
+        "p95_latency_ms": 15.0,
+    }
+
+
+def test_eval_store_sql_aggregation_and_regression_detection(tmp_path: Path) -> None:
+    from agent_harness.eval_store import EvalResultStore
+
+    store = EvalResultStore(tmp_path / "runs.db")
+    store.record_run(_sample_report(), [
+        {"id": "c1", "category": "safety", "passed": True, "latency_ms": 8.0},
+        {"id": "c2", "category": "routing", "passed": True, "latency_ms": 12.0},
+    ])
+    run2 = store.record_run(_sample_report(passed_cases=1), [
+        {"id": "c1", "category": "safety", "passed": False, "latency_ms": 9.0},
+        {"id": "c2", "category": "routing", "passed": True, "latency_ms": 14.0},
+    ])
+    latest = store.latest_run("unit-sql-suite")
+    assert latest is not None and latest["id"] == run2 and latest["passed_cases"] == 1
+    cats = {row["category"]: row for row in store.category_pass_rates("unit-sql-suite")}
+    assert cats["routing"]["pass_rate"] == 1.0 and cats["safety"]["pass_rate"] == 0.5
+    assert store.category_pass_rates("unit-sql-suite", min_avg_pass_rate=0.9) == [cats["routing"]]
+    assert store.find_regressions("unit-sql-suite") == ["c1"]
+
+
+def test_eval_store_sql_queries_are_parameterized_against_injection(tmp_path: Path) -> None:
+    from agent_harness.eval_store import EvalResultStore
+
+    store = EvalResultStore(tmp_path / "sec.db")
+    store.record_run(_sample_report(), [{"id": "c1", "category": "safety", "passed": True, "latency_ms": 8.0}])
+    assert store.latest_run("unit-sql-suite' OR '1'='1") is None
+    assert store.category_pass_rates("unit-sql-suite' OR '1'='1") == []
+    assert store.find_regressions("unit-sql-suite' OR '1'='1") == []
+    assert store.latest_run("unit-sql-suite") is not None
+
+
+def test_run_evals_cli_persists_to_sqlite(tmp_path: Path) -> None:
+    import subprocess
+
+    from agent_harness.eval_store import EvalResultStore
+
+    db = tmp_path / "cli_evals.db"
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "evals" / "run_evals.py"), "--db", str(db)],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    store = EvalResultStore(db)
+    latest = store.latest_run("agent-harness-governance-golden-evals")
+    assert latest is not None and latest["total_cases"] == 32 and latest["pass_rate"] == 1.0
+    cats = store.category_pass_rates("agent-harness-governance-golden-evals")
+    assert len(cats) == 8 and all(row["pass_rate"] == 1.0 for row in cats)

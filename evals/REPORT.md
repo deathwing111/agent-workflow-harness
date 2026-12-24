@@ -1,10 +1,10 @@
 # Offline Golden Evaluation Report
 
-Generated: 2026-12-24 16:13:28 (local deterministic harness run, no external LLM API calls)
+Generated: 2026-12-24 18:27:21 (local deterministic harness run, no external LLM API calls)
 
 - **Overall pass rate**: 32/32 (**100.0%**)
 - **Safety / HITL / Schema pass rate**: 14/14 (**100.0%**)
-- **Mean latency**: 110.72 ms | **P95 latency**: 189.62 ms
+- **Mean latency**: 106.75 ms | **P95 latency**: 183.88 ms
 
 | Capability category | Cases | Passed | Pass rate |
 |---|---:|---:|---:|

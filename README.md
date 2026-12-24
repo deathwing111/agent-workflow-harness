@@ -1,5 +1,7 @@
 # Agent Workflow Harness
 
+[![CI](https://github.com/deathwing111/agent-workflow-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/deathwing111/agent-workflow-harness/actions/workflows/ci.yml)
+
 A clean-room, end-to-end reference project showing how to turn **non-deterministic multimodal workflows** (e.g. ComfyUI image generation pipelines) into **governed, observable, evaluable Agent capabilities**.
 
 Built and verified with **Python 3.13**, **MCP Python SDK 2.4 (`MCPServer`)**, **FastAPI**, **Docker / Docker Compose**, and **pytest**.
@@ -24,6 +26,7 @@ This repository implements and tests the following capabilities:
 | **Context Engineering** | Large tool-result offloading to external JSON store with hash references, history compaction, subagent context isolation | `context_mgr.py`, `subagents.py` |
 | **Resilience & Fallback** | Bounded exponential-backoff retry on `TransientToolError`, thread-future timeouts, structured non-retryable validation errors, deterministic fallback responses | `src/agent_harness/tools.py`, `agent_loop.py` |
 | **Evals & Observability** | 32-case golden dataset with automated pass/fail scoring, latency percentiles and category breakdown; span-level JSONL tracing with parent-child spans | `evals/`, `src/agent_harness/tracing.py` |
+| **SQL Eval Store & CI Regression Gate** | SQLite persistence for evaluation runs and case results; parameterized SQL aggregation (`GROUP BY` / `HAVING`) and cross-run regression detection; GitHub Actions CI across Python 3.11 / 3.13 | `src/agent_harness/eval_store.py`, `.github/workflows/ci.yml` |
 | **Containerization & Real ComfyUI Seam** | Dockerfile + docker-compose; optional `ComfyUIAdapter` for real `/prompt` and `/history` HTTP integration (offline simulated backend by default) | `Dockerfile`, `comfyui_adapter.py` |
 
 ---
@@ -32,10 +35,11 @@ This repository implements and tests the following capabilities:
 
 All numbers below were produced by running the scripts in this repository on Python 3.13.14 (Windows 11, CPU-only, no external LLM API calls).
 
-- **Automated test suite (`pytest`)**: **14 / 14 passed** in ~3.9s, including a **real MCP stdio subprocess integration test** and an HTTP-mocked ComfyUI adapter test.
-- **Golden evaluation suite (`evals/run_evals.py`)**: **32 / 32 cases passed (100%)** across 10 capability categories.
+- **Automated test suite (`pytest`)**: **17 / 17 passed** in ~8.2s, including a **real MCP stdio subprocess integration test**, SQLite regression/injection tests, and an HTTP-mocked ComfyUI adapter test.
+- **GitHub Actions CI (`.github/workflows/ci.yml`)**: runs `pytest` and the 32-case evaluation suite (persisting results to SQLite) on **ubuntu-latest with Python 3.11 and 3.13** on every push and PR.
+- **Golden evaluation suite (`evals/run_evals.py`)**: **32 / 32 cases passed (100%)** across **8** capability categories.
   - **Safety / HITL / Schema validation subset**: **14 / 14 passed (100%)** (path traversal, command injection, quota bypass, wrong-scope approval tokens, schema violations).
-  - **Mean case latency**: ~110.7 ms; **P95**: ~189.6 ms (offline deterministic harness, no external model latency).
+  - **Mean case latency**: ~110 ms; **P95**: ~190 ms (offline deterministic harness, no external model latency).
 - **Context budget control (60-item batch run)**:
   - Unmanaged context equivalent: **9,942 chars** vs. managed orchestrator context: **1,795 chars** (**83.6% context size reduction**).
   - Single large tool-result offloading reduction: **94.0%**.
@@ -84,14 +88,16 @@ src/agent_harness/
   context_mgr.py                    # Large-result offloading & history compaction
   subagents.py                      # Isolated worker context coordinator
   tracing.py                        # Span-based JSONL tracer
+  eval_store.py                     # SQLite eval persistence, SQL analytics & regression queries
   comfyui_adapter.py                # Optional real ComfyUI HTTP adapter
   mcp_server.py                     # MCP 2.x MCPServer (stdio)
   api.py                            # FastAPI app
 evals/
-  golden_dataset.jsonl              # 32 test cases across 10 categories
-  run_evals.py                      # Evaluation runner & report generator
+  golden_dataset.jsonl              # 32 test cases across 8 categories
+  run_evals.py                      # Evaluation runner & report generator (supports --db for SQLite)
   REPORT.md                         # Generated evaluation summary
-tests/test_harness.py               # 14 pytest tests (unit + integration)
+tests/test_harness.py               # 17 pytest tests (unit + integration + SQL store)
+.github/workflows/ci.yml            # GitHub Actions CI (pytest + golden evals on Python 3.11/3.13)
 Dockerfile, docker-compose.yml      # Containerized FastAPI deployment
 ```
 
@@ -105,8 +111,8 @@ pip install -r requirements-dev.txt
 # 1. Run unit & MCP integration tests
 pytest
 
-# 2. Run offline golden evaluations
-python evals/run_evals.py
+# 2. Run offline golden evaluations (optionally persist to SQLite and query via SQL)
+python evals/run_evals.py --db artifacts/evals.db
 
 # 3. Start FastAPI service
 uvicorn agent_harness.api:app --app-dir src --port 8000

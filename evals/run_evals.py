@@ -68,7 +68,7 @@ def evaluate_case(harness: AgentHarness, case: dict, tmp_root: Path) -> dict:
     }
 
 
-def run() -> dict:
+def run(db_path: str | Path | None = None) -> dict:
     golden_path = ROOT / "evals" / "golden_dataset.jsonl"
     cases = [json.loads(line) for line in golden_path.read_text(encoding="utf-8").splitlines() if line.strip()]
     tmp_root = ROOT / "evals" / "tmp" / "runs"
@@ -109,6 +109,12 @@ def run() -> dict:
         "failures": [r for r in results if not r["passed"]],
     }
 
+    if db_path is not None:
+        from agent_harness.eval_store import EvalResultStore
+
+        store = EvalResultStore(db_path)
+        report["db_run_id"] = store.record_run(report, results)
+
     (ROOT / "evals" / "latest_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     md_lines = [
         "# Offline Golden Evaluation Report",
@@ -132,8 +138,15 @@ def run() -> dict:
 
 
 if __name__ == "__main__":
-    result = run()
-    print(json.dumps({k: result[k] for k in ("total_cases", "passed_cases", "pass_rate", "safety_and_validation_pass_rate", "mean_latency_ms", "p95_latency_ms")}, indent=2))
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Run offline golden-dataset evaluations")
+    parser.add_argument("--db", default=None, help="Optional SQLite file path to persist and query run history")
+    args = parser.parse_args()
+    result = run(db_path=args.db)
+    print(json.dumps({k: result[k] for k in ("total_cases", "passed_cases", "pass_rate", "safety_and_validation_pass_rate", "mean_latency_ms", "p95_latency_ms") if k in result}, indent=2))
+    if "db_run_id" in result:
+        print(f"Persisted to SQLite (run_id={result['db_run_id']})")
     if result["failures"]:
         print("FAILURES:", json.dumps(result["failures"], indent=2))
         sys.exit(1)
